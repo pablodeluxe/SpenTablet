@@ -1,0 +1,28 @@
+# Build / release artifacts
+/dist/
+/tools/
+
+# Android
+/android-app/.gradle/
+/android-app/build/
+/android-app/app/build/
+/android-app/local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# .NET / Visual Studio
+[Bb]in/
+[Oo]bj/
+.vs/
+*.user
+*.suo
+*.pdb
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
