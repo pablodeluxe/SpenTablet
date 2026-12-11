@@ -38,6 +38,7 @@ public sealed class MainForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
+        Icon = LoadAppIcon();
 
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 8, Padding = new Padding(10) };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 170));
@@ -80,7 +81,7 @@ public sealed class MainForm : Form
 
         _trayIcon = new NotifyIcon
         {
-            Icon = SystemIcons.Application,
+            Icon = Icon ?? SystemIcons.Application,
             Text = "SpenTablet Server",
             Visible = true,
             ContextMenuStrip = _trayMenu
@@ -380,5 +381,24 @@ public sealed class MainForm : Form
         var stderr = await p.StandardError.ReadToEndAsync();
         await p.WaitForExitAsync();
         return (p.ExitCode, stdout, stderr);
+    }
+
+    private static Icon? LoadAppIcon()
+    {
+        try
+        {
+            var icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            if (icon != null) return icon;
+        }
+        catch { }
+
+        try
+        {
+            return Icon.ExtractAssociatedIcon(typeof(MainForm).Assembly.Location);
+        }
+        catch
+        {
+            return null;
+        }
     }
 }

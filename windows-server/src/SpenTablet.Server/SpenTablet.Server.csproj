@@ -8,6 +8,7 @@
     <AssemblyName>SpenTabletServer</AssemblyName>
     <RootNamespace>SpenTablet.Server</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <Platforms>AnyCPU;x64</Platforms>
   </PropertyGroup>
 </Project>
