@@ -387,18 +387,23 @@ public sealed class MainForm : Form
     {
         try
         {
-            var icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-            if (icon != null) return icon;
+            var exePath = Application.ExecutablePath;
+            if (!string.IsNullOrWhiteSpace(exePath))
+            {
+                var icon = Icon.ExtractAssociatedIcon(exePath);
+                if (icon != null) return icon;
+            }
         }
         catch { }
 
         try
         {
-            return Icon.ExtractAssociatedIcon(typeof(MainForm).Assembly.Location);
+            var processPath = Environment.ProcessPath;
+            if (!string.IsNullOrWhiteSpace(processPath))
+                return Icon.ExtractAssociatedIcon(processPath);
         }
-        catch
-        {
-            return null;
-        }
+        catch { }
+
+        return null;
     }
 }
