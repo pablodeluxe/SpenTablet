@@ -1,22 +1,24 @@
-# Plan MVP v0 - SpenTablet personal (Android S Pen -> Windows 10/11)
+# Plan MVP v0 - SpenTablet personal (lápiz activo Android -> Windows 10/11)
 
 > **Estado (validado contra código, 2026-12-10):** MVP v0 implementado en código (Android + Windows + protocolo). Este documento se mantiene como plan/registro; la fuente de verdad operativa es `docs/PROJECT-MEMORY.md` y el código.
+>
+> **Nota de compatibilidad:** el S Pen del Samsung S23 Ultra es el **dispositivo de referencia**, no un requisito. El software es agnóstico al fabricante y apunta a cualquier **lápiz activo** que Android exponga como `TOOL_TYPE_STYLUS` / `TOOL_TYPE_ERASER` (por ejemplo USI, MPP o Wacom AES, como Lenovo Precision Pen). Los stylus capacitivos/pasivos no están soportados (se reportan como dedo y la app los ignora).
 
 ## 1. Objetivo
-Construir un MVP usable para dibujar en Windows usando el S Pen de un Samsung S23 Ultra como lápiz digitalizador, con conexión USB-only y sin driver de kernel en Windows.
+Construir un MVP usable para dibujar en Windows usando un **lápiz activo de una tablet/teléfono Android** como lápiz digitalizador, con conexión USB-only y sin driver de kernel en Windows. Dispositivo de referencia: Samsung S23 Ultra (S Pen); el diseño no es exclusivo de Samsung.
 
 ## 2. Decisiones confirmadas (implementadas)
 - Apps objetivo: **Photoshop, Krita, Clip Studio Paint, OneNote**.
 - Conexión: **USB-only** por ADB **reverse**.
 - Driver Windows: **no** (MVP sin driver de kernel).
 - Distribución: **uso personal**.
-- Plataforma MVP: **Android (S23 Ultra) + Windows 10/11**.
+- Plataforma MVP: **Android con lápiz activo (referencia: S23 Ultra) + Windows 10/11**.
 - Puerto por defecto: **17777**.
 
 ## 3. Alcance del MVP v0
 
 ### Incluye (implementado en código)
-- Captura de entrada S Pen en Android: posición, presión, hover (in-range), tilt, botón del lápiz, borrador (si el dispositivo lo reporta).
+- Captura de entrada de **lápiz activo** en Android: posición, presión, hover (in-range), tilt, botón del lápiz, borrador (si el dispositivo lo reporta). Aplica a cualquier lápiz reportado como `TOOL_TYPE_STYLUS` / `TOOL_TYPE_ERASER`, no solo al S Pen.
 - Envío de eventos al PC por USB usando túnel ADB (`adb reverse tcp:PORT tcp:PORT`).
 - Servidor Windows que recibe eventos y los inyecta como **pen sintético** usando Windows Pointer Injection API.
 - Mapeo de área del teléfono a un monitor seleccionado.
@@ -34,8 +36,8 @@ Construir un MVP usable para dibujar en Windows usando el S Pen de un Samsung S2
 ## 4. Arquitectura
 
 ```text
-[Samsung S23 Ultra / Android app]
-  Captura MotionEvent (S Pen)
+[Tablet/teléfono Android con lápiz activo (referencia: Samsung S23 Ultra / S Pen)]
+  Captura MotionEvent (stylus)
     -> Normaliza evento (x,y,pressure,tilt,hover,buttons,eraser,timestamp)
     -> Cliente TCP a 127.0.0.1:PORT (en el teléfono)
             |
@@ -71,8 +73,10 @@ Construir un MVP usable para dibujar en Windows usando el S Pen de un Samsung S2
 - Cliente TCP a `127.0.0.1:<port>` con `tcpNoDelay`, cola acotada y batching.
 - UI mínima: puerto, estado, botón conectar/desconectar, última lectura; panel colapsable al conectar.
 
-**Notas S23 Ultra (pendiente validar en hardware)**
-- Confirmar flags de botón (`BUTTON_STYLUS_PRIMARY`) y borrador (`TOOL_TYPE_ERASER` / secundario).
+**Notas de hardware (referencia: S23 Ultra; pendiente validar en otros lápices activos)**
+- Confirmar que el lápiz se reporta como `TOOL_TYPE_STYLUS` / `TOOL_TYPE_ERASER` (si aparece como `TOOL_TYPE_FINGER`, es un stylus pasivo y no está soportado).
+- Confirmar flags de botón (`BUTTON_STYLUS_PRIMARY`) y borrador (`TOOL_TYPE_ERASER` / secundario); varían por fabricante.
+- Presión, hover y tilt solo se transmiten si el dispositivo los reporta.
 - Mantener pantalla activa mientras se usa.
 - Desactivar gestos que interfieran en el área de dibujo cuando sea posible.
 
@@ -157,7 +161,8 @@ Notas:
 
 ## 9. Riesgos y mitigaciones
 - **Compatibilidad de Pointer Injection API con apps**: validar temprano en las 4 apps objetivo; si alguna falla, evaluar driver HID en una fase futura.
-- **Hover/tilt/botón varían por dispositivo**: registrar eventos reales del S23 Ultra.
+- **Hover/tilt/botón varían por dispositivo**: registrar eventos reales del S23 Ultra (referencia) y de otros lápices activos.
+- **Lápices no soportados**: stylus capacitivos/pasivos se reportan como dedo y la app los ignora; soportarlos requeriría cambio de código.
 - **ADB no instalado/ruta**: el server asume `adb` en PATH; alternativa: usar script `.bat` o instalar platform-tools.
 - **Confusión ADB forward/reverse**: mitigado en código/UI (se usa `reverse`; `forward` entra en conflicto con el listener local del server).
 - **Gestos del sistema Android**: usar pantalla completa y área dedicada.
@@ -172,7 +177,7 @@ Notas:
 - `dist/`: artefactos locales de build/instaladores.
 
 ## 11. Setup esperado (uso personal, USB)
-1. Habilitar **Opciones de desarrollador** y **Depuración USB** en el S23 Ultra.
+1. Habilitar **Opciones de desarrollador** y **Depuración USB** en el dispositivo Android (referencia: S23 Ultra).
 2. Conectar por USB y aceptar la huella RSA.
 3. En PC abrir `SpenTabletServer.exe` y presionar **Start server + ADB (USB)**.
    - El server escucha en `127.0.0.1:17777` y configura `adb reverse tcp:17777 tcp:17777`.

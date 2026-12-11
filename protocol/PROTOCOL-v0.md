@@ -88,6 +88,9 @@ Paquete fijo para cada evento de stylus (28 bytes).
 - **Discrepancia actual de magic:** Android envía `VTP0`, server espera `SPT0`. No bloquea el MVP por la tolerancia del server, pero debe unificarse.
 - La app Android ignora input de dedo/palma y solo procesa stylus/eraser.
 - El server prioriza `adb reverse` (no `adb forward`) para evitar conflicto con el puerto local en escucha.
+- **Compatibilidad de dispositivo:** el protocolo es agnóstico al fabricante. El cliente puede ser cualquier Android con un **lápiz activo** que se reporte como `TOOL_TYPE_STYLUS` / `TOOL_TYPE_ERASER` (referencia: Samsung S23 Ultra / S Pen; también esperado en lápices USI, MPP o Wacom AES). No es exclusivo de Samsung.
+  - Los stylus capacitivos/pasivos se reportan como `TOOL_TYPE_FINGER` y la app los descarta; no generan eventos en este protocolo.
+  - Presión, hover, tilt, botón y eraser quedan sujetos a lo que el hardware reporte; los campos del protocolo pueden llegar en `0` si el dispositivo no los soporta.
 
 ## 6. Futuro (no MVP)
 - ACK/heartbeat.

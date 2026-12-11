@@ -4,7 +4,8 @@
 
 ## Resumen
 - **Nombre:** SpenTablet (proyecto personal).
-- **Objetivo:** usar un **Samsung S23 Ultra (S Pen)** como tableta digitalizadora en **Windows 10/11**.
+- **Objetivo:** usar una **tablet/teléfono Android con lápiz activo** como tableta digitalizadora en **Windows 10/11**.
+- **Dispositivo de referencia:** Samsung S23 Ultra (S Pen). No es exclusivo de Samsung: el código es agnóstico al fabricante y apunta a cualquier lápiz activo expuesto por Android como `TOOL_TYPE_STYLUS` / `TOOL_TYPE_ERASER`.
 - **Estado real:** MVP v0 funcional a nivel de código (app Android + servidor Windows + protocolo binario). Hay artefactos compilados en `dist/`, pero no hay tests automatizados.
 - **Repo git:** sí (`main`), commit inicial `813b724`. Cambio local pendiente al validar: `windows-server/src/SpenTablet.Server/MainForm.cs` modificado.
 
@@ -16,13 +17,20 @@
 - **Protocolo binario little-endian**, tamaño fijo para eventos.
 - **Mapeo:** coordenadas normalizadas `[0..1]` desde el área de input Android -> píxeles del monitor seleccionado en Windows (`PenInjector.Inject`).
 
+## Compatibilidad de dispositivos y lápices (validada contra código)
+- **Sin acoplamiento a Samsung:** la app Android no importa APIs/SDK de Samsung ni valida marca, modelo o serial; usa solo `MotionEvent` estándar (`getToolType`, `getPressure`, `AXIS_TILT`, `AXIS_ORIENTATION`, `buttonState`). El servidor Windows tampoco filtra por dispositivo (usa `adb devices`/`adb reverse` genéricos) y la inyección es un puntero `PT_PEN` sintético.
+- **Lápices activos compatibles (esperado):** los que Android expone como `TOOL_TYPE_STYLUS` / `TOOL_TYPE_ERASER` (por ejemplo USI, MPP/Microsoft Pen Protocol o Wacom AES, como Lenovo Precision Pen). El S23 Ultra es solo el dispositivo de referencia.
+- **Stylus capacitivos/pasivos: no soportados.** Android los reporta como `TOOL_TYPE_FINGER` y `MainActivity` ignora dedo/palma explícitamente; requeriría cambio de código.
+- **Funciones dependientes del hardware:** presión, hover, tilt, botón lateral y eraser solo se transmiten si el dispositivo/lápiz los reporta por `MotionEvent`; si no, se degradan (p. ej. tilt `0`, sin hover, sin botón).
+- **Requisitos mínimos:** Android 8.0+ (`minSdk 26`) y Depuración USB habilitada (túnel `adb reverse`).
+
 ## Componentes
 
 ### Android (`android-app/`, Kotlin, AGP)
 - `app/build.gradle.kts`: `com.spentablet.app`, `minSdk 26`, `targetSdk/compileSdk 34`, `versionName 0.1.0-mvp`, Java/Kotlin 17, ViewBinding.
 - `AndroidManifest.xml`: permiso `INTERNET`, `MainActivity` landscape, launcher.
 - `MainActivity.kt`:
-  - UI: estado, puerto configurable, botón Connect/Disconnect, área de input (`FrameLayout`) que captura `onTouch`/`onHover` solo para `TOOL_TYPE_STYLUS` / `TOOL_TYPE_ERASER` (ignora dedo/palma).
+  - UI: estado, puerto configurable, botón Connect/Disconnect, área de input (`FrameLayout`) que captura `onTouch`/`onHover` solo para `TOOL_TYPE_STYLUS` / `TOOL_TYPE_ERASER` (ignora dedo/palma). No hay lógica específica de Samsung: sirve para cualquier lápiz activo que Android reporte así.
   - Normaliza X/Y al tamaño del área, presión `getPressure()`, tilt desde `AXIS_TILT` + `AXIS_ORIENTATION`.
   - Flags: contacto, rango, `BUTTON_STYLUS_PRIMARY` -> barrel, eraser por `TOOL_TYPE_ERASER` o `BUTTON_STYLUS_SECONDARY`.
   - Envía paquetes por `PenClient`; guarda puerto en `SharedPreferences`; oculta panel al conectar.
@@ -60,7 +68,7 @@
 1. PC: ejecutar `SpenTabletServer.exe` (o build). Click **Start server + ADB (USB)**.
 2. Server escucha en `127.0.0.1:17777` y ejecuta `adb reverse tcp:17777 tcp:17777`.
 3. Android: abrir SpenTablet, mismo puerto, **Connect** (conecta a `127.0.0.1:17777` local del teléfono).
-4. Dibujar con S Pen; minimizar ventana deja server en tray.
+4. Dibujar con el lápiz activo (S Pen u otro); minimizar ventana deja server en tray.
 
 ## Artefactos / distribución local
 - `dist/android/SpenTablet-android-debug.apk`
@@ -73,7 +81,9 @@
 - **Sin ACK/heartbeat/backpressure real** (solo TCP). Desconexión se maneja por excepción/cierre.
 - **Sin tests automatizados** (no hay proyectos de test ni suites).
 - **Docs históricas** (`README.md`, `docs/PLAN-MVP-v0.md`, `protocol/PROTOCOL-v0.md`) mencionaban `adb forward`; el código actual usa `adb reverse`.
-- **Calidad/compatibilidad de hover/tilt/botón/eraser** depende de validación en hardware real S23 Ultra y apps objetivo.
+- **Compatibilidad multi-dispositivo:** el diseño es agnóstico al fabricante, pero solo el S23 Ultra está planteado como referencia; falta validar otros lápices activos (p. ej. Lenovo Precision Pen, USI/MPP/Wacom AES) y confirmar que reportan `TOOL_TYPE_STYLUS`, presión, hover, tilt y botones.
+- **Stylus pasivos/capacitivos no soportados** (se reportan como dedo y la app los ignora); requeriría cambio de código.
+- **Calidad/compatibilidad de hover/tilt/botón/eraser** depende del hardware real (S23 Ultra y otros lápices activos) y de las apps objetivo.
 - **`dist/` y binarios** están presentes en workspace; `.gitignore` los contempla, pero conviene no commitear artefactos salvo intención explícita.
 - **Cambio local no commiteado** en `MainForm.cs` al momento de esta validación.
 - No hay `AGENTS.md` ni memoria previa formal además de README/PLAN/PROTOCOL.
