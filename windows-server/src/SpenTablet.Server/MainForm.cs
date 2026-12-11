@@ -10,13 +10,12 @@ public sealed class MainForm : Form
 {
     private readonly ComboBox _monitorCombo = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 420 };
     private readonly NumericUpDown _port = new() { Minimum = 1024, Maximum = 65535, Value = 17777, Width = 100 };
-    private readonly Button _startBtn = new() { Text = "Start server", Width = 120 };
-    private readonly Button _adbBtn = new() { Text = "Setup ADB (USB)", Width = 150 };
+    private readonly Button _actionBtn = new() { Text = "Start server + ADB (USB)", Width = 200 };
     private readonly Label _status = new() { AutoSize = true, Text = "Status: stopped" };
     private readonly Label _device = new() { AutoSize = true, Text = "Device: (unknown)" };
     private readonly Label _lastEvent = new() { AutoSize = true, Text = "Last: -" };
     private readonly Label _counters = new() { AutoSize = true, Text = "Packets: 0" };
-    private readonly Label _hint = new() { AutoSize = true, Text = "1) Connect phone USB 2) Enable USB debugging 3) Start server 4) Setup ADB (USB) 5) Open Android app and Connect. (Minimize hides to tray)" };
+    private readonly Label _hint = new() { AutoSize = true, Text = "1) Connect phone USB 2) Enable USB debugging 3) Click 'Start server + ADB (USB)' (starts server then maps ADB automatically) 4) Open Android app and Connect. (Minimize hides to tray)" };
 
     private TcpListener? _listener;
     private CancellationTokenSource? _cts;
@@ -52,8 +51,7 @@ public sealed class MainForm : Form
         layout.Controls.Add(_port, 1, 1);
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
-        buttons.Controls.Add(_startBtn);
-        buttons.Controls.Add(_adbBtn);
+        buttons.Controls.Add(_actionBtn);
         layout.Controls.Add(new Label { Text = "Actions:", AutoSize = true }, 0, 2);
         layout.Controls.Add(buttons, 1, 2);
 
@@ -76,8 +74,7 @@ public sealed class MainForm : Form
 
         _trayMenu = new ContextMenuStrip();
         _trayMenu.Items.Add("Mostrar", null, (_, _) => ShowFromTray());
-        _trayMenu.Items.Add("Iniciar/Detener servidor", null, (_, _) => ToggleServer());
-        _trayMenu.Items.Add("Configurar ADB (USB)", null, async (_, _) => await SetupAdbAsync());
+        _trayMenu.Items.Add("Iniciar/Detener (servidor + ADB)", null, async (_, _) => await ToggleServerAsync());
         _trayMenu.Items.Add(new ToolStripSeparator());
         _trayMenu.Items.Add("Salir", null, (_, _) => ExitApp());
 
@@ -91,8 +88,7 @@ public sealed class MainForm : Form
         _trayIcon.DoubleClick += (_, _) => ShowFromTray();
 
         Load += (_, _) => RefreshScreens();
-        _startBtn.Click += (_, _) => ToggleServer();
-        _adbBtn.Click += async (_, _) => await SetupAdbAsync();
+        _actionBtn.Click += async (_, _) => await ToggleServerAsync();
         Resize += (_, _) => HandleMinimizeToTray();
         FormClosing += OnFormClosing;
     }
@@ -160,14 +156,19 @@ public sealed class MainForm : Form
         _monitorCombo.SelectedIndex = primaryIndex >= 0 ? primaryIndex : 0;
     }
 
-    private void ToggleServer()
+    private async Task ToggleServerAsync()
     {
         if (_listener != null)
         {
             StopServer();
             return;
         }
+
+        // Run the two steps in order: first start the TCP server, then map ADB (USB).
         StartServer();
+        if (_listener == null) return; // server failed to start, skip ADB setup
+
+        await SetupAdbAsync();
     }
 
     private void StartServer()
@@ -177,8 +178,8 @@ public sealed class MainForm : Form
             _cts = new CancellationTokenSource();
             _listener = new TcpListener(IPAddress.Loopback, (int)_port.Value);
             _listener.Start();
-            _startBtn.Text = "Stop server";
-            _status.Text = $"Status: listening on 127.0.0.1:{_port.Value} (run 'Setup ADB (USB)' to map phone localhost:{_port.Value} -> PC)";
+            _actionBtn.Text = "Stop server";
+            _status.Text = $"Status: listening on 127.0.0.1:{_port.Value}, configuring ADB...";
             _trayIcon.Text = $"SpenTablet Server (:{_port.Value})";
             _ = AcceptLoopAsync(_cts.Token);
             _ = RefreshAdbDeviceAsync();
@@ -196,7 +197,7 @@ public sealed class MainForm : Form
         try { _listener?.Stop(); } catch { }
         _listener = null;
         _cts = null;
-        _startBtn.Text = "Start server";
+        _actionBtn.Text = "Start server + ADB (USB)";
         _status.Text = "Status: stopped";
         _trayIcon.Text = "SpenTablet Server";
         _injector.ReleaseAll(SelectedScreen);
@@ -317,7 +318,7 @@ public sealed class MainForm : Form
     {
         try
         {
-            _adbBtn.Enabled = false;
+            _actionBtn.Enabled = false;
             var port = (int)_port.Value;
 
             // For this architecture the Android app connects to localhost:PORT on the phone.
@@ -330,11 +331,11 @@ public sealed class MainForm : Form
             var msg = string.IsNullOrWhiteSpace(result.output) ? result.error : result.output;
             if (result.exitCode == 0)
             {
-                _status.Text = $"Status: adb reverse tcp:{port} -> tcp:{port} OK (phone localhost:{port} -> PC localhost:{port}). {msg.Trim()}";
+                _status.Text = $"Status: server + ADB ready. adb reverse tcp:{port} -> tcp:{port} OK (phone localhost:{port} -> PC localhost:{port}). {msg.Trim()}";
             }
             else
             {
-                _status.Text = $"Status: adb reverse error (code {result.exitCode}). {msg.Trim()} | Tip: close other adb tunnels, ensure USB debugging is authorized, then retry.";
+                _status.Text = $"Status: server listening, but adb reverse failed (code {result.exitCode}). {msg.Trim()} | Tip: close other adb tunnels, ensure USB debugging is authorized, then retry.";
             }
 
             // Best-effort cleanup of old/conflicting forward rule.
@@ -346,7 +347,7 @@ public sealed class MainForm : Form
         }
         finally
         {
-            _adbBtn.Enabled = true;
+            _actionBtn.Enabled = true;
         }
     }
 
